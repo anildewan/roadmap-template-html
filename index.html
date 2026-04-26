@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EEC Themed Roadmap</title>
+<style>
+  :root {
+    --ink: #1b1f3b;
+    --ink-soft: #444a6b;
+    --rule: #d8dbe6;
+    --bg: #f6f7fb;
+    --panel: #ffffff;
+
+    --now: #1d6e5e;
+    --next: #267365;
+    --later: #b9d6cf;
+    --focus: #1f5fbf;
+
+    /* Bottom-of-phase parameter blocks — order/colors match the PDF */
+    --integ:    #d8efd9; --integ-bar: #4ea35a;   /* Key integrations  → green   */
+    --disc:     #e3dcf3; --disc-bar:  #7c64c7;   /* Discovery needed  → purple  */
+    --dec:      #fdeec8; --dec-bar:   #d6a93a;   /* Decisions needed  → yellow  */
+    --risk:     #fde2e0; --risk-bar:  #e07b75;   /* Risks / assump.   → coral   */
+    --gate:     #ececf0;
+
+    --shadow: 0 1px 2px rgba(20,22,40,.06), 0 4px 14px rgba(20,22,40,.05);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: auto;
+  }
+
+  .page {
+    min-width: 1600px;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 28px 32px 80px;
+  }
+
+  .section-tag {
+    color: var(--ink-soft);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 6px;
+  }
+
+  header.title {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 6px;
+  }
+  header.title h1 {
+    font-size: 24px;
+    margin: 0;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  header.title .sub {
+    color: var(--ink-soft);
+    font-size: 13px;
+  }
+  .toolbar {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+  }
+  .toolbar button {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .toolbar button:hover { background: #eef0f6; }
+  .toolbar button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    background: var(--ink);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 6px;
+    z-index: 100;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 8px; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0);
+    white-space: nowrap; border: 0;
+  }
+
+  /* Now / Next / Later band */
+  .nnl {
+    display: grid;
+    grid-template-columns: var(--now-cols) var(--next-cols) var(--later-cols);
+    gap: 0;
+    margin-top: 18px;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    position: relative;
+    z-index: 1;
+  }
+  .nnl > .band {
+    color: white;
+    text-align: center;
+    padding: 12px 16px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    font-size: 13px;
+    position: relative;
+  }
+  .nnl > .band.now   { background: var(--now); }
+  .nnl > .band.next  { background: var(--next); }
+  .nnl > .band.later { background: var(--later); color: #1b1f3b; }
+  .nnl > .band::after {
+    content: "";
+    position: absolute;
+    right: -14px;
+    top: 0;
+    bottom: 0;
+    width: 28px;
+    background: inherit;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    z-index: 1;
+  }
+  .nnl > .band.later::after { display: none; }
+
+  /* Canvas: phases (row 1) + gate detail boxes (row 2), with gate spines overlaying */
+  .canvas {
+    --col-gap: 28px;
+    --row-gap: 18px;
+    display: grid;
+    grid-template-columns: var(--all-cols);
+    grid-template-rows: auto auto;
+    column-gap: var(--col-gap);
+    row-gap: var(--row-gap);
+    margin-top: 14px;
+    align-items: start;
+    position: relative;
+    z-index: 2;
+  }
+  .canvas > .phase    { grid-row: 1; }
+  .canvas > .gate-box {
+    grid-row: 2;
+    grid-column: var(--col) / span 2;
+    justify-self: center;
+    width: calc((100% - var(--col-gap)) / 2);  /* 1 column width, centered on the gutter */
+  }
+  .canvas > .gate-spine {
+    grid-row: 1;
+    grid-column: var(--col) / span 1;
+    align-self: stretch;
+    position: relative;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .gate-spine .gate-marker {
+    position: absolute;
+    top: 14px;                                     /* aligned with phase header text */
+    left: calc(var(--col-gap) * -0.5);             /* centered in the gutter to the left */
+    transform: translateX(-50%) rotate(45deg);
+    width: 18px;
+    height: 18px;
+    background: #1b1f3b;
+    border-radius: 2px;
+  }
+  .gate-spine .gate-line {
+    position: absolute;
+    top: 38px;                                     /* below diamond */
+    bottom: calc(var(--row-gap) * -1);             /* extend down to the gate-box top */
+    left: calc(var(--col-gap) * -0.5);
+    transform: translateX(-1px);
+    width: 0;
+    border-left: 2px dashed #b9bcc8;
+  }
+
+  /* Gate detail box (row 2): label + bullets, no in-cell diamond */
+  .gate-box {
+    background: var(--gate);
+    border: 1px dashed #b9b9c4;
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-height: 90px;
+  }
+  .gate-box ul { margin: 0; padding-left: 16px; }
+  .gate-box .empty {
+    color: var(--ink-soft);
+    font-style: italic;
+    margin: 2px 0 0;
+  }
+
+  .phase {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 12px 12px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .phase h2 {
+    font-size: 14px;
+    margin: 2px 0 0;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  .timeline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--ink-soft);
+    border-top: 1px dashed var(--rule);
+    border-bottom: 1px dashed var(--rule);
+    padding: 6px 0;
+  }
+  .timeline .tick {
+    flex: 1;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .block {
+    border-radius: 8px;
+    padding: 8px 10px 10px 12px;
+    position: relative;
+    border-left: 6px solid var(--bar, #ccc);
+    background: var(--bg-block, #f3f3f7);
+  }
+  .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+    color: #2f3354;
+    margin: 0 0 4px;
+  }
+  h3.label { font-size: 11px; font-weight: 700; }
+  .block ul { margin: 0; padding-left: 16px; }
+  .block li { margin: 2px 0; }
+  .block .empty {
+    color: var(--ink-soft);
+    font-style: italic;
+    margin: 2px 0 0;
+  }
+
+  .block.integ    { --bar: var(--integ-bar); --bg-block: var(--integ); }
+  .block.disc     { --bar: var(--disc-bar);  --bg-block: var(--disc); }
+  .block.dec      { --bar: var(--dec-bar);   --bg-block: var(--dec); }
+  .block.risk     { --bar: var(--risk-bar);  --bg-block: var(--risk); }
+
+  /* Experience goals: rows of [vertical epic chip] + [white goal body] */
+  .epics {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .epics > h3.label { margin-bottom: 2px; }
+  .epic-row {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .epic-chip {
+    flex: 0 0 28px;
+    background: var(--chip, #6c7a8a);
+    color: #1b1f3b;            /* dark ink — contrast vs pastel chip palette ≥ 4.5:1 */
+    border-radius: 4px;
+    padding: 8px 2px;
+    font-weight: 700;
+    font-size: 11.5px;
+    line-height: 1.15;
+    letter-spacing: 0.02em;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 90px;
+  }
+  .epic-body {
+    flex: 1;
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 8px 10px 10px;
+    min-width: 0;
+  }
+  .epic-body .goal,
+  .epic-body .note {
+    margin: 0 0 6px;
+    color: var(--ink-soft);
+    font-style: italic;
+    font-size: 12px;
+  }
+  .epic-body .actor-group { margin-top: 6px; }
+  .epic-body .actor-group:first-child { margin-top: 0; }
+  .epic-body h4.actor {
+    margin: 0 0 2px;
+    font-weight: 600;
+    font-size: 12.5px;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .epic-body ul { margin: 0; padding-left: 16px; }
+  .epic-body li { margin: 2px 0; }
+
+
+  footer.meta {
+    margin-top: 24px;
+    color: var(--ink-soft);
+    font-size: 11px;
+    text-align: right;
+  }
+
+  /* Print */
+  @media print {
+    @page { size: 17in 11in landscape; margin: 0.4in; }
+    body { background: white; font-size: 10.5px; overflow-x: visible; }
+    .page { padding: 0; max-width: none; min-width: 0; }
+    .toolbar { display: none; }
+    .phase, .gate-box, .nnl { box-shadow: none; }
+    .phase, .gate-box { break-inside: avoid; }
+    .gate-spine .gate-line { border-left-color: #555; }
+  }
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to roadmap</a>
+<div class="page" id="page">
+  <div class="section-tag" id="t-section"></div>
+  <header class="title">
+    <h1 id="t-title">Themed Roadmap</h1>
+    <span class="sub" id="t-sub"></span>
+    <div class="toolbar" role="toolbar" aria-label="Roadmap actions">
+      <button type="button" onclick="window.print()" aria-label="Print or save as PDF">Print / PDF</button>
+      <button type="button" onclick="downloadJSON()" aria-label="Download roadmap data as JSON">Export JSON</button>
+    </div>
+  </header>
+
+  <main id="main" aria-label="Roadmap">
+    <div id="root"></div>
+  </main>
+
+  <footer class="meta" id="t-foot"></footer>
+</div>
+
+<script type="application/json" id="roadmap-data">
+{
+  "section": "Section 1",
+  "title": "New Phased Roadmap",
+  "subtitle": "",
+  "footer": "Source: ai-test-EEC roadmap exploration.pdf",
+  "phases": [
+    {
+      "horizon": "now",
+      "title": "Phase 1: Foundation for LMS",
+      "timeline": ["Jan", "Feb", "Mar"],
+      "epics": [
+        {
+          "title": "Certification",
+          "chipColor": "#79c8b9",
+          "groups": [
+            {
+              "actor": "Childcare professionals can:",
+              "bullets": [
+                "Use the portal to apply for certifications",
+                "Check the status of their certification applications (submitted using our app)",
+                "Print copies of new certifications",
+                "Edit and resubmit applications"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "LMS",
+          "chipColor": "#5b8cd6",
+          "note": "Foundational work to meet goals"
+        }
+      ],
+      "integrations": ["LMS, SSO"]
+    },
+
+    {
+      "horizon": "next",
+      "title": "Phase 2: Launch Portal Profile, LMS",
+      "timeline": ["Apr", "May", "June"],
+      "epics": [
+        {
+          "title": "Profile / Certification",
+          "chipColor": "#79c8b9",
+          "groups": [
+            {
+              "actor": "Childcare professionals can:",
+              "bullets": [
+                "Create a profile",
+                "Keep their portal profile data up to date (ad hoc and on specified cadence)",
+                "FCC licensees can submit application without supervisor verification",
+                "Be notified if their supervisor still has not verified their work experience",
+                "Request duplicate accounts be merged"
+              ]
+            },
+            {
+              "actor": "Supervisors can:",
+              "bullets": [
+                "Verify their employees' work without friction"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TQ admin",
+          "chipColor": "#5ea05a",
+          "groups": [
+            {
+              "actor": "TQ staff can:",
+              "bullets": [
+                "View legacy certification data for applicants in the Portal",
+                "Edit application information"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "LMS",
+          "chipColor": "#5b8cd6",
+          "groups": [
+            {
+              "actor": "EEC professionals:",
+              "bullets": [
+                "Access StrongStart resources",
+                "Get a new unique identifier when they create a portal account.",
+                "Migrate their learning history to the new LMS"
+              ]
+            }
+          ]
+        }
+      ],
+      "integrations": [
+        "Migrate application statuses for reviewed applications from TQ",
+        "Remaining TQ data migration"
+      ],
+      "discovery": [
+        "Certification: Why applications get stuck at the supervisor verification",
+        "EEC tooling: What information do licensors need to see, how will they engage with it"
+      ],
+      "decisions": [
+        "Agreement on what registry data EEC needs educators to self report",
+        "Agreement on business rules for registration statuses",
+        "Decision on whether allowing educators to upload additional documents (including work verification forms) is desired, given tradeoffs",
+        "Prioritization of improvements to reduce stuck applications awaiting supervisor verification"
+      ],
+      "risks": [
+        "Data migration from TQ",
+        "It has been difficult to confirm how to interpret application status data in TQ (lots of back and forth with Jennifer Louis)",
+        "This requires algorithm updates"
+      ]
+    },
+
+    {
+      "horizon": "next",
+      "title": "Phase 3: Launch Registry, Deprecate TQ",
+      "timeline": ["July", "Aug", "Sept"],
+      "epics": [
+        {
+          "title": "Registry",
+          "chipColor": "#79c8b9",
+          "groups": [
+            {
+              "actor": "Childcare professionals can:",
+              "bullets": [
+                "View and manage imported legacy data",
+                "Apply profile and past application data to new applications",
+                "Have their history follow them as they move programs",
+                "Prove their registration status from the Portal (status field and printable card)",
+                "Upload additional documents"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "EEC tooling",
+          "chipColor": "#b89ad8",
+          "groups": [
+            {
+              "actor": "EEC staff can:",
+              "bullets": [
+                "Have de-duplicated data about the field",
+                "Access workforce registration data",
+                "View profile information for professionals",
+                "Track when profile information changes over time",
+                "EEC can review cases of suspicious accounts",
+                "Licensors can look up individual educators and confirm whether they meet EEC requirements"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "TQ admin",
+          "chipColor": "#5ea05a",
+          "groups": [
+            {
+              "actor": "TQ staff can:",
+              "bullets": [
+                "Review applications and award certificates in the Portal",
+                "View all the information they need about an application in the Portal"
+              ]
+            }
+          ]
+        }
+      ],
+      "integrations": [
+        "Remaining TQ data migration",
+        "PQR data migration (PQR numbers)"
+      ],
+      "discovery": [
+        "Rosters: Learn how program directors and field ops/regional directors may use this",
+        "Rosters: Technical discovery on LEAD integration"
+      ],
+      "decisions": [
+        "Decision on what qualifies someone for a printable card proving status as an educator",
+        "Decision on whether allowing educators to upload additional documents (including outside training certs) is desired, given tradeoffs"
+      ],
+      "risks": []
+    },
+
+    {
+      "horizon": "later",
+      "title": "Phase 4: Launch Rosters, Deprecate PQR",
+      "timeline": ["Oct", "Nov", "Dec"],
+      "epics": [
+        {
+          "title": "Rosters",
+          "chipColor": "#6fb3cf",
+          "groups": [
+            {
+              "actor": "Educators can:",
+              "bullets": [
+                "Confirm where they work"
+              ]
+            },
+            {
+              "actor": "Program directors can:",
+              "bullets": [
+                "Confirm who is actively working at their program",
+                "Track whether their staff meet all EEC requirements",
+                "Avoid copying information about their staff from one system to another",
+                "EEC has verified program-person affiliation data (Rosters)"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "EEC tooling",
+          "chipColor": "#b89ad8",
+          "groups": [
+            {
+              "actor": "EEC staff can:",
+              "bullets": [
+                "Have a view into workforce compliance at the individual and program levels",
+                "Produce accurate, reliable, and complete reports about the field",
+                "EEC can fully deprecate PQR"
+              ]
+            }
+          ]
+        }
+      ],
+      "integrations": ["LEAD"],
+      "discovery": [],
+      "decisions": [
+        "How the integration with LEAD will work",
+        "Where programs will manage their roster"
+      ],
+      "risks": [
+        "How program directors will respond to this",
+        "How the LEAD integration will work and how much development work is needed"
+      ]
+    },
+
+    {
+      "horizon": "later",
+      "title": "Not yet prioritized",
+      "timeline": [],
+      "epics": [
+        {
+          "title": "EEC tooling",
+          "chipColor": "#e58f9e",
+          "groups": [
+            {
+              "actor": "EEC staff can:",
+              "bullets": [
+                "Use data about the field to inform policy making",
+                "Deactivate users"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Cert / Cred",
+          "chipColor": "#e58f9e",
+          "bullets": [
+            "Educators applying for certification get feedback before submitting application on missing requirements",
+            "Start designing credential experience"
+          ]
+        },
+        {
+          "title": "LMS",
+          "chipColor": "#e58f9e",
+          "groups": [
+            {
+              "actor": "Childcare professionals:",
+              "bullets": [
+                "Know what trainings they are required to complete",
+                "Know the training pathway options to take in order to up level"
+              ]
+            },
+            {
+              "actor": "Program administrators can:",
+              "bullets": [
+                "Support staff professional development by assigning or recommending courses.",
+                "Track training for their staff and easily prove compliance to licensors"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "col": 1,
+      "title": "Decisions needed",
+      "bullets": [],
+      "_comment": "col=N anchors the gate to the gutter between phase N and phase N+1"
+    },
+    {
+      "col": 2,
+      "title": "Decisions needed",
+      "bullets": []
+    },
+    {
+      "col": 3,
+      "title": "Work to prioritize for next phase",
+      "bullets": []
+    },
+    {
+      "col": 4,
+      "title": "Decisions needed",
+      "bullets": []
+    }
+  ]
+}
+</script>
+
+<script>
+  const data = JSON.parse(document.getElementById('roadmap-data').textContent);
+
+  // Layout math: each phase is one column. Column widths follow horizon membership.
+  const phases = data.phases;
+  const nowCount   = phases.filter(p => p.horizon === 'now').length;
+  const nextCount  = phases.filter(p => p.horizon === 'next').length;
+  const laterCount = phases.filter(p => p.horizon === 'later').length;
+
+  const cols = phases.map(() => 'minmax(0, 1fr)').join(' ');
+  document.documentElement.style.setProperty('--all-cols', cols);
+  document.documentElement.style.setProperty('--now-cols',   `repeat(${nowCount}, minmax(0, 1fr))`);
+  document.documentElement.style.setProperty('--next-cols',  `repeat(${nextCount}, minmax(0, 1fr))`);
+  document.documentElement.style.setProperty('--later-cols', `repeat(${laterCount}, minmax(0, 1fr))`);
+
+  document.getElementById('t-section').textContent = data.section || '';
+  document.getElementById('t-title').textContent = data.title;
+  document.getElementById('t-sub').textContent = data.subtitle || '';
+  document.getElementById('t-foot').textContent = data.footer || '';
+
+  const root = document.getElementById('root');
+
+  // NNL band — purely visual; horizon also conveyed in section accessible names
+  const nnl = document.createElement('div');
+  nnl.className = 'nnl';
+  nnl.setAttribute('aria-hidden', 'true');
+  nnl.innerHTML = `
+    <div class="band now">NOW</div>
+    <div class="band next">NEXT</div>
+    <div class="band later">LATER</div>
+  `;
+  root.appendChild(nnl);
+
+  // Unified canvas: phases (row 1) + gate detail boxes (row 2) + gate spines (overlay row 1)
+  const canvas = document.createElement('div');
+  canvas.className = 'canvas';
+  const horizonLabel = { now: 'Now', next: 'Next', later: 'Later' };
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fallbackPalette = ['#5fb4a8', '#5ea05a', '#5b8cd6', '#9c6cc1', '#e08e3d', '#e07b75'];
+
+  function epicBodyHtml(e) {
+    let html = '';
+    if (e.note) html += `<p class="note">${esc(e.note)}</p>`;
+    if (e.goal) html += `<p class="goal">${esc(e.goal)}</p>`;
+    if (Array.isArray(e.groups)) {
+      html += e.groups.map(g => `
+        <div class="actor-group">
+          ${g.actor ? `<h4 class="actor">${esc(g.actor)}</h4>` : ''}
+          ${(g.bullets && g.bullets.length) ? `<ul>${g.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+        </div>
+      `).join('');
+    }
+    if (Array.isArray(e.bullets) && e.bullets.length) {
+      html += `<ul>${e.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+    }
+    return html;
+  }
+
+  function paramBlockHtml(arr, cls, id, label) {
+    if (arr === undefined || arr === null) return '';   // omitted: skip
+    if (!arr.length) {                                   // empty: render placeholder
+      return `<div class="block ${cls}"><h3 class="label" id="${id}">${label}</h3><p class="empty"><span aria-hidden="true">—</span><span class="sr-only">No items yet</span></p></div>`;
+    }
+    return `<div class="block ${cls}"><h3 class="label" id="${id}">${label}</h3><ul aria-labelledby="${id}">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  }
+
+  phases.forEach((p, i) => {
+    const phaseId = `phase-${i}`;
+    const ticks = (p.timeline || []).map(t => `<span class="tick">${esc(t)}</span>`).join('');
+    const epicRows = (p.epics || []).map((e, j) => {
+      const epicId = `${phaseId}-epic-${j}`;
+      const chipColor = e.chipColor || fallbackPalette[j % fallbackPalette.length];
+      return `
+        <div class="epic-row">
+          <div class="epic-chip" id="${epicId}" style="--chip:${chipColor}">${esc(e.title)}</div>
+          <div class="epic-body" role="group" aria-labelledby="${epicId}">${epicBodyHtml(e)}</div>
+        </div>
+      `;
+    }).join('');
+
+    const timelineHtml = (p.timeline && p.timeline.length)
+      ? `<div class="timeline" role="group" aria-label="Timeline: ${p.timeline.map(esc).join(', ')}">${ticks}</div>`
+      : '';
+
+    canvas.insertAdjacentHTML('beforeend', `
+      <section class="phase" style="grid-column:${i + 1}" aria-labelledby="${phaseId}-title">
+        <h2 id="${phaseId}-title"><span class="sr-only">${horizonLabel[p.horizon]} — </span>${esc(p.title)}</h2>
+        ${timelineHtml}
+        ${epicRows ? `<div class="epics"><h3 class="label" id="${phaseId}-epics">Experience goals</h3>${epicRows}</div>` : ''}
+        ${paramBlockHtml(p.integrations, 'integ', `${phaseId}-integ`, 'Key integrations')}
+        ${paramBlockHtml(p.discovery,    'disc',  `${phaseId}-disc`,  'Discovery needed')}
+        ${paramBlockHtml(p.decisions,    'dec',   `${phaseId}-dec`,   'Decisions needed')}
+        ${paramBlockHtml(p.risks,        'risk',  `${phaseId}-risk`,  'Risks / assumptions')}
+      </section>
+    `);
+  });
+
+  // Gate detail boxes (row 2) + spines (overlay)
+  if ((data.gates || []).length) {
+    data.gates.forEach((g, idx) => {
+      // `col` = 1-based phase column AFTER which the gate sits.
+      // Gate anchors to the gutter between phase[col] and phase[col+1].
+      // Backward-compat for older { after } / { boxCol } shapes.
+      const col = g.col ?? g.boxCol ?? ((g.after ?? 0) + 1);
+      const gid = `gate-${idx}`;
+
+      // Detail box (row 2): spans cols col & col+1, centered in the gutter, 1-col wide.
+      const box = document.createElement('div');
+      box.className = 'gate-box';
+      box.style.setProperty('--col', `${col}`);
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-labelledby', gid);
+      const bulletsHtml = (g.bullets && g.bullets.length)
+        ? `<ul aria-labelledby="${gid}">${g.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`
+        : '<p class="empty"><span aria-hidden="true">—</span><span class="sr-only">No items yet</span></p>';
+      box.innerHTML = `
+        <h3 class="label" id="${gid}">${esc(g.title)}</h3>
+        ${bulletsHtml}
+      `;
+      canvas.appendChild(box);
+
+      // Spine sits in col+1 with diamond/line positioned at left:-half-gap (gutter midpoint).
+      const spine = document.createElement('div');
+      spine.className = 'gate-spine';
+      spine.style.setProperty('--col', `${col + 1}`);
+      spine.setAttribute('aria-hidden', 'true');
+      spine.innerHTML = `
+        <span class="gate-marker"></span>
+        <span class="gate-line"></span>
+      `;
+      canvas.appendChild(spine);
+    });
+  }
+  root.appendChild(canvas);
+
+  function downloadJSON() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'roadmap.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  window.downloadJSON = downloadJSON;
+</script>
+</body>
+</html>
